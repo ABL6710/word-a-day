@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="light dark">
+  <title>Install Word a Day</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <style>
+    ol { padding-left: 22px; margin: var(--s3) 0 0; }
+    li { margin-top: var(--s2); }
+    textarea { width: 100%; height: 96px; margin-top: var(--s2); font: 12px/1.4 ui-monospace, Menlo, monospace;
+      color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 10px; padding: var(--s2); }
+    .copy { margin-top: var(--s3); width: 100%; }
+    h1.small { font: 600 30px/1.15 var(--serif); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1 class="small">Install on the iPhone</h1>
+    <p class="meaning">Open this page in Safari on her phone. About five minutes.</p>
+
+    <h2>1. The app</h2>
+    <ol>
+      <li>Install <b>Scriptable</b> from the App Store (free; search for "Scriptable", or use the link on <a href="https://scriptable.app">scriptable.app</a>).</li>
+    </ol>
+
+    <h2>2. Proof (once, can be deleted after)</h2>
+    <button class="main copy" data-file="proof.js" data-testid="copy-proof">Copy the proof script</button>
+    <textarea readonly data-for="proof.js" aria-label="Proof script"></textarea>
+    <ol>
+      <li>In Scriptable tap <b>+</b>, paste, name it <b>Proof</b>, tap the play button.</li>
+      <li>Tap the button on the screen twice, then <b>Close</b>. Take a screenshot of the results.</li>
+      <li>Add a small Scriptable widget to the home screen, edit it, Script: <b>Proof</b>. Take a screenshot after a minute.</li>
+      <li>Add the rectangular Scriptable widget to the lock screen, Script: <b>Proof</b>. Take a screenshot.</li>
+    </ol>
+
+    <h2>3. The real thing</h2>
+    <button class="main copy" data-file="loader.js" data-testid="copy-loader">Copy the Word script</button>
+    <textarea readonly data-for="loader.js" aria-label="Word script"></textarea>
+    <ol>
+      <li>In Scriptable tap <b>+</b>, paste, name it <b>Word</b>, tap the play button. Allow notifications.</li>
+      <li>Home screen: long-press, <b>+</b>, Scriptable, small or medium. Long-press the widget, <b>Edit Widget</b>,
+        Script: <b>Word</b>, When Interacting: <b>Run Script</b>.</li>
+      <li>Lock screen: long-press, <b>Customize</b>, add the rectangular Scriptable widget, tap it, Script: <b>Word</b>.</li>
+      <li>Settings, Notifications, Scriptable: allowed, with sound if she wants.</li>
+    </ol>
+  </main>
+  <script>
+    document.querySelectorAll('button.copy').forEach(function (button) {
+      var box = document.querySelector('textarea[data-for="' + button.dataset.file + '"]');
+      var label = button.textContent;
+      // Loaded up front: iOS only allows copying straight after the tap, not after a download.
+      fetch(button.dataset.file + '?t=' + Date.now()).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.text();
+      }).then(function (text) { box.value = text; }).catch(function () {
+        button.textContent = 'Could not load the script. Reload the page.';
+        button.disabled = true;
+      });
+      button.addEventListener('click', function () {
+        var done = function () { button.textContent = 'Copied. Now paste it in Scriptable.'; setTimeout(function () { button.textContent = label; }, 4000); };
+        var manual = function () { box.focus(); box.select(); button.textContent = 'Select all in the box below and copy'; };
+        if (!box.value) return;
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(done, manual);
+        else manual();
+      });
+    });
+  </script>
+</body>
+</html>

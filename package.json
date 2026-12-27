@@ -1,0 +1,14 @@
+{
+  "name": "word-a-day",
+  "version": "0.1.0",
+  "private": true,
+  "description": "One English word a day. Scriptable widgets and a small web app.",
+  "scripts": {
+    "test": "TZ=Asia/Jerusalem node --test tests/*.test.js",
+    "test:web": "playwright test",
+    "serve": "python3 -m http.server 8123"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}

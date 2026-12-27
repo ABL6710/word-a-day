@@ -1,0 +1,9 @@
+{
+  "start": "2026-12-31",
+  "times": {
+    "morning": "09:00",
+    "noon": "14:00",
+    "evening": "20:30"
+  },
+  "notifyDays": 7
+}
