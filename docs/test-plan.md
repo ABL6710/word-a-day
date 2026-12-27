@@ -67,3 +67,10 @@ First week:
 |---|---|---|---|
 | M-14 | Day 2 morning: look at the widget | A new word, amber status with "1 day" | |
 | M-15 | Day 7: ask her | Three notifications arrived every day; streak number is right | |
+
+Added 2026-12-27, to check on her iPhone after the install:
+
+| # | Step | Expected | Result |
+|---|---|---|---|
+| M-16 | In the app, tap "Use it in a message" | WhatsApp opens with the word and a colon typed, and asks which chat | |
+| M-17 | Day 8 or later: open the quiz | A question "How do you say it in English?" shows the Hebrew, a first-letter hint and "Show the options" | |

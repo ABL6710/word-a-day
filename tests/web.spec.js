@@ -69,24 +69,38 @@ test('T-30 "I spotted it" counts up and is kept', async ({ page }) => {
   await expect(page.getByTestId('spot')).toHaveText('I spotted it again (2)');
 });
 
+// Answers the question on screen. Older words keep their options hidden until asked for.
+async function answer(page, q, pick = q.answer) {
+  if (q.kind === 'recall') {
+    await expect(page.getByTestId('option')).toHaveCount(0);
+    await expect(page.getByTestId('hint')).toHaveText('Say it to yourself first. It starts with "' + q.hint + '".');
+    await page.getByTestId('reveal').click();
+  }
+  await expect(page.getByTestId('option')).toHaveText(q.options);
+  await page.getByTestId('option').nth(pick).click();
+}
+
 test('T-31 quiz with all answers right: full score, day marked done', async ({ page }, testInfo) => {
   const quiz = core.quizFor(words, DAY, config.start);
-  expect(quiz).toHaveLength(5);
+  expect(quiz.map((q) => q.kind)).toEqual(['meaning', 'meaning', 'reverse', 'recall', 'fill']);
   await open(page, DAY, '#quiz');
   for (let i = 0; i < quiz.length; i++) {
     const q = quiz[i];
     if (q.kind === 'fill') {
       await expect(page.getByTestId('question')).toHaveText('Which word is missing?');
       await expect(page.getByTestId('prompt')).toHaveText(q.prompt);
-      await expect(page.getByTestId('option').first()).toHaveCSS('direction', 'ltr');
       await shot(page, testInfo, 'quiz-fill');
-    } else {
+    } else if (q.kind === 'meaning') {
       await expect(page.getByTestId('question')).toHaveText('What does "' + q.word + '" mean?');
       await expect(page.getByTestId('option').first()).toHaveCSS('direction', 'rtl');
+    } else {
+      await expect(page.getByTestId('question')).toHaveText('How do you say it in English?');
+      await expect(page.locator('main .he')).toHaveText(q.prompt);
+      await shot(page, testInfo, 'quiz-' + q.kind);
     }
-    await expect(page.getByTestId('option')).toHaveText(q.options);
     if (i === 0) await shot(page, testInfo, 'quiz');
-    await page.getByTestId('option').nth(q.answer).click();
+    await answer(page, q);
+    if (q.kind !== 'meaning') await expect(page.getByTestId('option').first()).toHaveCSS('direction', 'ltr');
     await expect(page.getByTestId('feedback')).toHaveText('Right.');
     await page.getByTestId('next').click();
   }
@@ -108,10 +122,44 @@ test('T-32 quiz with a wrong answer: both are marked, options lock, score is low
   await expect(page.getByTestId('option').first()).toBeDisabled();
   await page.getByTestId('next').click();
   for (let i = 1; i < quiz.length; i++) {
-    await page.getByTestId('option').nth(quiz[i].answer).click();
+    await answer(page, quiz[i]);
     await page.getByTestId('next').click();
   }
   await expect(page.getByTestId('score')).toHaveText('4 of 5');
+});
+
+test('T-32b a word answered wrong is asked again the next day, the other way round', async ({ page }) => {
+  const quiz = core.quizFor(words, DAY, config.start);
+  await open(page, DAY, '#quiz');
+  await page.getByTestId('option').nth((quiz[0].answer + 1) % 4).click();
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('word-progress-v1')));
+  expect(saved.recall[quiz[0].wordId]).toEqual({ missed: DAY });
+
+  const next = core.addDays(DAY, 1);
+  const again = core.quizFor(words, next, config.start, saved);
+  const extra = again.filter((q) => q.wordId === quiz[0].wordId);
+  // it is also yesterday's word, so the quiz already asks it once and does not double it
+  expect(extra).toHaveLength(1);
+  const later = core.addDays(DAY, 2);
+  const third = core.quizFor(words, later, config.start, saved);
+  expect(third.filter((q) => q.wordId === quiz[0].wordId).map((q) => q.kind)).toEqual(['reverse']);
+  await page.clock.setFixedTime(at(later));
+  await page.goto('about:blank');
+  await page.goto('./#quiz');
+  await expect(page.getByText('Question 1 of ' + third.length)).toBeVisible();
+});
+
+test('T-32c "Use it in a message" opens WhatsApp with the word ready and no phone number', async ({ page }) => {
+  const w = wordOn(DAY);
+  await open(page);
+  const link = page.getByTestId('use-it');
+  await expect(link).toHaveText('Use it in a message');
+  await expect(link).toHaveAttribute('href', 'https://wa.me/?text=' + encodeURIComponent(w.word + ': '));
+  await expect(link).toHaveAttribute('target', '_blank');
+  const box = await link.boundingBox();
+  const quizBox = await page.getByTestId('to-quiz').boundingBox();
+  expect(Math.round(box.height)).toBeGreaterThanOrEqual(48);
+  expect(Math.round(box.width)).toBe(Math.round(quizBox.width));
 });
 
 test('T-33 words screen: this week has 7 words newest first, older ones under Earlier', async ({ page }, testInfo) => {

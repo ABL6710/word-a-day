@@ -49,7 +49,7 @@
   // ---- progress -----------------------------------------------------------
 
   function newProgress() {
-    return { version: 1, done: {}, quiz: {}, spotted: {}, quietUntil: null, log: [] };
+    return { version: 1, done: {}, quiz: {}, spotted: {}, recall: {}, quietUntil: null, log: [] };
   }
 
   // Fills in anything missing, so an old or half-written file never crashes a run.
@@ -83,11 +83,44 @@
     Object.keys(theirs.spotted).forEach(function (k) {
       out.spotted[k] = Math.max(out.spotted[k] || 0, theirs.spotted[k]);
     });
+    // Day keys only ever move forward, so the later one of each is the truth.
+    Object.keys(theirs.recall).forEach(function (id) {
+      var a = out.recall[id] || {};
+      var b = theirs.recall[id] || {};
+      ['missed', 'right'].forEach(function (f) { if (b[f] && (!a[f] || b[f] > a[f])) a[f] = b[f]; });
+      out.recall[id] = a;
+    });
     if (theirs.log.length > out.log.length) out.log = theirs.log.slice();
     ['planKey', 'planFailed'].forEach(function (k) {
       if (out[k] === undefined && theirs[k] !== undefined) out[k] = theirs[k];
     });
     return out;
+  }
+
+  // A wrong answer brings the word back in the next days' quizzes until she gets it right
+  // on a later day. Right answers are only noted for words that were missed before.
+  function recordAnswer(progress, wordId, right, key) {
+    var r = progress.recall[wordId];
+    if (!right) {
+      if (!r) r = progress.recall[wordId] = {};
+      r.missed = key;
+    } else if (r && r.missed) {
+      r.right = key;
+    }
+    return progress;
+  }
+
+  // Ids of the words to ask again on this day: missed on an earlier day, not yet answered
+  // right on a later one. Oldest miss first, at most two, so the quiz stays short.
+  function dueAgain(progress, key) {
+    if (!progress || !progress.recall) return [];
+    return Object.keys(progress.recall).filter(function (id) {
+      var r = progress.recall[id];
+      return r && r.missed && r.missed < key && !(r.right && r.right > r.missed);
+    }).sort(function (a, b) {
+      var x = progress.recall[a].missed, y = progress.recall[b].missed;
+      return x < y ? -1 : x > y ? 1 : Number(a) - Number(b);
+    }).slice(0, 2).map(Number);
   }
 
   function spot(progress, wordId) {
@@ -157,27 +190,54 @@
     return a;
   }
 
-  var QUIZ_BACK = [0, 1, 3, 7];
+  var QUIZ_BACK = [0, 1, 3, 7, 16, 35];
 
   // Today's word plus the words from 1, 3 and 7 days ago: each asks for the Hebrew.
   // Then one fill-in question for today's word, so even the first day has two questions.
-  function quizFor(words, key, startKey) {
+  // Today and yesterday: pick the Hebrew meaning. Three days back: the other way round, pick the
+  // English for the Hebrew. A week or more back: the same, but the options stay hidden until she
+  // has tried to remember. Words she missed lately are asked again the other way round.
+  function quizFor(words, key, startKey, progress) {
     var today = dayNumber(key, startKey);
     var rand = rng('quiz-' + key);
     var seen = {};
     var questions = [];
-    QUIZ_BACK.forEach(function (back) {
-      if (back > 0 && today - back < 0) return;
-      var w = wordForDay(words, addDays(key, -back), startKey);
-      if (seen[w.id]) return;
-      seen[w.id] = true;
+
+    function meaning(w) {
       var others = shuffle(words.filter(function (o) { return o.id !== w.id && o.he !== w.he; }), rand);
       var wrong = [];
       for (var i = 0; i < others.length && wrong.length < 3; i++) {
         if (wrong.indexOf(others[i].he) === -1) wrong.push(others[i].he);
       }
       var options = shuffle([w.he].concat(wrong), rand);
-      questions.push({ kind: 'meaning', wordId: w.id, word: w.word, options: options, answer: options.indexOf(w.he) });
+      return { kind: 'meaning', wordId: w.id, word: w.word, options: options, answer: options.indexOf(w.he) };
+    }
+
+    function reverse(w, kind) {
+      var others = shuffle(words.filter(function (o) { return o.id !== w.id && o.he !== w.he; }), rand);
+      var picks = [w.word];
+      for (var i = 0; i < others.length && picks.length < 4; i++) {
+        var taken = picks.some(function (p) { return p.toLowerCase() === others[i].word.toLowerCase(); });
+        if (!taken) picks.push(others[i].word);
+      }
+      var options = shuffle(picks, rand);
+      return { kind: kind, wordId: w.id, word: w.word, prompt: w.he, hint: w.word.charAt(0), options: options, answer: options.indexOf(w.word) };
+    }
+
+    QUIZ_BACK.forEach(function (back) {
+      if (back > 0 && today - back < 0) return;
+      var w = wordForDay(words, addDays(key, -back), startKey);
+      if (seen[w.id]) return;
+      seen[w.id] = true;
+      questions.push(back <= 1 ? meaning(w) : reverse(w, back >= 7 ? 'recall' : 'reverse'));
+    });
+
+    dueAgain(progress, key).forEach(function (id) {
+      var w = null;
+      for (var i = 0; i < words.length; i++) if (words[i].id === id) w = words[i];
+      if (!w || seen[w.id]) return;
+      seen[w.id] = true;
+      questions.push(reverse(w, 'reverse'));
     });
 
     // One more for today's word, the other way round: its sentence with the word missing.
@@ -269,7 +329,7 @@
     dayKey: dayKey, dayNumber: dayNumber, addDays: addDays, localDate: localDate,
     wordIndex: wordIndex, wordForDay: wordForDay,
     newProgress: newProgress, normalizeProgress: normalizeProgress,
-    markDone: markDone, recordQuiz: recordQuiz, mergeProgress: mergeProgress, spot: spot, addLog: addLog, isQuiet: isQuiet,
+    markDone: markDone, recordQuiz: recordQuiz, recordAnswer: recordAnswer, dueAgain: dueAgain, mergeProgress: mergeProgress, spot: spot, addLog: addLog, isQuiet: isQuiet,
     streak: streak, quizFor: quizFor, blank: blank,
     notificationText: notificationText, notificationPlan: notificationPlan,
     today: today, history: history, recap: recap

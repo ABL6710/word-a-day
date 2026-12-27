@@ -107,6 +107,11 @@
         class: 'quiet', 'data-testid': 'spot', text: view.spotted ? 'I spotted it again (' + view.spotted + ')' : 'I spotted it somewhere',
         on: { click: function () { core.spot(progress, w.id); save(); renderToday(); } }
       }),
+      // No phone number: WhatsApp opens with the word ready and she picks the chat herself.
+      el('a', {
+        class: 'button quiet', 'data-testid': 'use-it', target: '_blank', rel: 'noopener',
+        href: 'https://wa.me/?text=' + encodeURIComponent(w.word + ': '), text: 'Use it in a message'
+      }),
       el('button', {
         class: 'quiet', 'data-testid': 'to-quiz',
         text: view.quiz ? 'Quiz done: ' + view.quiz.score + ' of ' + view.quiz.total : 'Take the quiz',
@@ -133,7 +138,7 @@
   function renderQuiz() {
     var key = core.dayKey(new Date());
     if (!quizState || quizState.dayKey !== key) {
-      quizState = { dayKey: key, questions: core.quizFor(words, key, config.start), at: 0, score: 0, picked: null };
+      quizState = { dayKey: key, questions: core.quizFor(words, key, config.start, progress), at: 0, score: 0, picked: null, open: false };
     }
     var s = quizState;
 
@@ -151,17 +156,23 @@
 
     var q = s.questions[s.at];
     var fill = q.kind === 'fill';
+    var toEnglish = q.kind === 'reverse' || q.kind === 'recall';
+    var english = fill || toEnglish;
+    // An older word: she tries to remember first, the options come when she asks for them.
+    var hidden = q.kind === 'recall' && !s.open && s.picked === null;
     var options = q.options.map(function (text, i) {
       var cls = '';
       if (s.picked !== null) {
         if (i === q.answer) cls = 'right';
         else if (i === s.picked) cls = 'wrong';
       }
-      var b = el('button', { class: cls, lang: fill ? 'en' : 'he', 'data-testid': 'option', text: text });
+      var b = el('button', { class: cls, lang: english ? 'en' : 'he', 'data-testid': 'option', text: text });
       if (s.picked !== null) b.disabled = true;
       else b.addEventListener('click', function () {
         s.picked = i;
         if (i === q.answer) s.score++;
+        core.recordAnswer(progress, q.wordId, i === q.answer, key);
+        save();
         renderQuiz();
       });
       return b;
@@ -177,6 +188,7 @@
           on: { click: function () {
             s.at++;
             s.picked = null;
+            s.open = false;
             if (s.at >= s.questions.length) {
               core.recordQuiz(progress, key, s.score, s.questions.length);
               core.markDone(progress, key);
@@ -190,9 +202,13 @@
 
     show([
       el('p', { class: 'status', text: 'Question ' + (s.at + 1) + ' of ' + s.questions.length }),
-      el('h1', { class: 'question', 'data-testid': 'question', text: fill ? 'Which word is missing?' : 'What does "' + q.word + '" mean?' }),
+      el('h1', { class: 'question', 'data-testid': 'question', text: fill ? 'Which word is missing?' : toEnglish ? 'How do you say it in English?' : 'What does "' + q.word + '" mean?' }),
       fill ? el('p', { class: 'example', 'data-testid': 'prompt', text: q.prompt }) : null,
-      el('div', { class: fill ? 'options en' : 'options' }, options),
+      toEnglish ? hebrew('p', 'he', q.prompt) : null,
+      hidden ? el('p', { class: 'meaning', 'data-testid': 'hint', text: 'Say it to yourself first. It starts with "' + q.hint + '".' }) : null,
+      hidden
+        ? el('div', { class: 'actions' }, [el('button', { class: 'main', 'data-testid': 'reveal', text: 'Show the options', on: { click: function () { s.open = true; renderQuiz(); } } })])
+        : el('div', { class: english ? 'options en' : 'options' }, options),
       feedback
     ].filter(Boolean));
   }

@@ -37,3 +37,5 @@ Read from the official reference (https://scriptable.app/docs/reference/) on 202
 - 16: nothing needed; or use Scriptable's `Speech.speak` through a second button.
 
 Not yet proven on her iPhone: the widget asks for the font `Futura-Bold` by name (`new Font(...)` in `src/widget.js`). If the word shows in a plain system font instead, the name was not accepted; the widget still works.
+
+Not yet proven on her iPhone: the "Use it in a message" link (`https://wa.me/?text=...`, opened in a new window) from inside the Scriptable web view. If a tap does nothing there, the fallback is to hand the link to the script and open it with `Safari.open`.

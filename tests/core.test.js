@@ -90,12 +90,80 @@ test('T-6 streak forgives one missed day a week, not two in a row, not two in a 
 
 const meaningIds = (quiz) => quiz.filter((q) => q.kind === 'meaning').map((q) => q.wordId);
 
-test('T-7 quiz asks the meaning of today plus 1, 3 and 7 days back, with no word twice', () => {
-  const key = core.addDays(START, 10);
-  assert.deepEqual(meaningIds(core.quizFor(words, key, START)), [11, 10, 8, 4]);
+test('T-7 quiz asks today plus 1, 3, 7, 16 and 35 days back, with no word twice', () => {
+  const ids = (quiz) => quiz.filter((q) => q.kind !== 'fill').map((q) => q.wordId);
+  const kinds = (quiz) => quiz.filter((q) => q.kind !== 'fill').map((q) => q.kind);
+  const late = core.quizFor(words, core.addDays(START, 40), START);
+  // the test list has 20 words, so day 40 is word 1 again
+  assert.deepEqual(ids(late), [1, 20, 18, 14, 5, 6]);
+  // today and yesterday: pick the Hebrew. 3 days back: pick the English. Older: think first.
+  assert.deepEqual(kinds(late), ['meaning', 'meaning', 'reverse', 'recall', 'recall', 'recall']);
+  assert.deepEqual(ids(core.quizFor(words, core.addDays(START, 10), START)), [11, 10, 8, 4]);
   // on day 0 there is only today; on day 2 today and yesterday
-  assert.deepEqual(meaningIds(core.quizFor(words, START, START)), [1]);
-  assert.deepEqual(meaningIds(core.quizFor(words, core.addDays(START, 2), START)), [3, 2]);
+  assert.deepEqual(ids(core.quizFor(words, START, START)), [1]);
+  assert.deepEqual(ids(core.quizFor(words, core.addDays(START, 2), START)), [3, 2]);
+});
+
+test('T-7c "say it in English" questions: Hebrew shown, four different English options, first letter as hint', () => {
+  for (let d = 3; d < 60; d++) {
+    const quiz = core.quizFor(words, core.addDays(START, d), START);
+    for (const q of quiz.filter((x) => x.kind === 'reverse' || x.kind === 'recall')) {
+      const w = words.find((x) => x.id === q.wordId);
+      assert.equal(q.prompt, w.he);
+      assert.equal(q.hint, w.word.charAt(0));
+      assert.equal(q.options.length, 4);
+      assert.equal(new Set(q.options.map((o) => o.toLowerCase())).size, 4);
+      assert.equal(q.options[q.answer], w.word);
+      // no other option may share this word's Hebrew, or two answers would be right
+      for (const o of q.options.filter((x) => x !== w.word)) {
+        assert.notEqual(words.find((x) => x.word === o).he, w.he);
+      }
+    }
+  }
+});
+
+test('T-7d a missed word comes back from the next day until it is answered right on a later day', () => {
+  const day = (n) => core.addDays(START, n);
+  const p = core.newProgress();
+  const extra = (n) => core.quizFor(words, day(n), START, p).filter((q) => q.kind !== 'fill').map((q) => q.wordId);
+  const plain = (n) => core.quizFor(words, day(n), START).filter((q) => q.kind !== 'fill').map((q) => q.wordId);
+  core.recordAnswer(p, 10, false, day(20));
+  assert.deepEqual(core.dueAgain(p, day(20)), [], 'not on the day it was missed');
+  assert.deepEqual(core.dueAgain(p, day(21)), [10]);
+  assert.deepEqual(extra(21), plain(21).concat([10]));
+  assert.equal(core.quizFor(words, day(21), START, p).find((q) => q.wordId === 10).kind, 'reverse');
+  // right on the same day as the miss does not clear it; right on a later day does
+  core.recordAnswer(p, 10, true, day(20));
+  assert.deepEqual(core.dueAgain(p, day(21)), [10]);
+  core.recordAnswer(p, 10, true, day(21));
+  assert.deepEqual(core.dueAgain(p, day(22)), []);
+  // missed again later: back again
+  core.recordAnswer(p, 10, false, day(25));
+  assert.deepEqual(core.dueAgain(p, day(26)), [10]);
+  // at most two, oldest miss first, and never a word the quiz already asks that day
+  core.recordAnswer(p, 12, false, day(22));
+  core.recordAnswer(p, 13, false, day(23));
+  assert.deepEqual(core.dueAgain(p, day(30)), [12, 13]);
+  const today = core.wordForDay(words, day(30), START).id;
+  core.recordAnswer(p, today, false, day(1));
+  assert.equal(core.quizFor(words, day(30), START, p).filter((q) => q.wordId === today && q.kind !== 'fill').length, 1);
+  // a right answer for a word that was never missed is not stored
+  core.recordAnswer(p, 77, true, day(30));
+  assert.equal(p.recall[77], undefined);
+});
+
+test('T-7e merging keeps the latest miss and the latest right answer of each word', () => {
+  const file = core.newProgress();
+  const page = core.newProgress();
+  core.recordAnswer(file, 3, false, '2027-01-05');
+  core.recordAnswer(page, 3, false, '2027-01-05');
+  core.recordAnswer(page, 3, true, '2027-01-06');
+  core.recordAnswer(file, 8, false, '2027-01-07');
+  const merged = core.mergeProgress(file, page);
+  assert.deepEqual(merged.recall, { 3: { missed: '2027-01-05', right: '2027-01-06' }, 8: { missed: '2027-01-07' } });
+  assert.deepEqual(core.mergeProgress(page, file).recall, merged.recall);
+  // an old progress file without this part still loads
+  assert.deepEqual(core.normalizeProgress({ version: 1, done: {} }).recall, {});
 });
 
 test('T-7b quiz ends with one fill-in question for today, so the first day has two questions', () => {
