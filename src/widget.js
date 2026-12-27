@@ -8,11 +8,11 @@ var DIR = 'word-a-day';
 var PROGRESS_FILE = 'progress.json';
 var NOTE_PREFIX = 'word-';
 var COLORS = {
-  paper: ['#faf8f3', '#161513'],
-  ink: ['#1c1b18', '#f1eee6'],
-  soft: ['#66625a', '#a8a398'],
-  wait: ['#9a5b00', '#e0a040'],
-  done: ['#23643f', '#6fc08f']
+  paper: ['#f6eedd', '#1e1611'],
+  ink: ['#2a1d14', '#f4ead8'],
+  soft: ['#6a5746', '#b5a590'],
+  wait: ['#a34416', '#ee9a58'],
+  done: ['#1c625c', '#6fc4b6']
 };
 
 function color(name) {
@@ -102,7 +102,7 @@ function buildWidget(env, progress, now, family) {
   w.setPadding(14, 14, 14, 14);
   addLine(w, statusText(view), Font.mediumSystemFont(small ? 11 : 12), view.done ? 'done' : 'wait');
   w.addSpacer(small ? 6 : 8);
-  addLine(w, word.word, new Font('Georgia-Bold', small ? 26 : 32), 'ink', { shrink: 0.4 });
+  addLine(w, word.word, new Font('Futura-Bold', small ? 24 : 30), 'ink', { shrink: 0.4 });
   if (!small) addLine(w, word.say + ' · ' + word.type, Font.systemFont(12), 'soft');
   w.addSpacer(small ? 6 : 8);
   addLine(w, word.he, Font.systemFont(small ? 17 : 19), 'ink', { right: true, lines: small ? 2 : 1 });

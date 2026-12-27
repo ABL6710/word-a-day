@@ -133,8 +133,8 @@ test('T-33 words screen: this week has 7 words newest first, older ones under Ea
 test('T-34 dark mode uses the dark colours', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await open(page);
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(22, 21, 19)');
-  await expect(page.getByTestId('word')).toHaveCSS('color', 'rgb(241, 238, 230)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(30, 22, 17)');
+  await expect(page.getByTestId('word')).toHaveCSS('color', 'rgb(244, 234, 216)');
   await shot(page, testInfo, 'today-dark');
 });
 
@@ -209,7 +209,7 @@ test('T-39 the page built for the phone works with no network and hands progress
   await page.clock.setFixedTime(at(DAY));
   await page.setContent(html);
   await expect(page.getByTestId('word')).toHaveText(wordOn(DAY).word);
-  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(250, 248, 243)');
+  await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(246, 238, 221)');
   expect(await page.evaluate(() => window.__wordProgress)).toBeNull();
   await page.getByTestId('got-it').click();
   await expect(page.getByTestId('status')).toHaveText('Got it · 1 day in a row');

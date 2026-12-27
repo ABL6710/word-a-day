@@ -35,3 +35,5 @@ Read from the official reference (https://scriptable.app/docs/reference/) on 202
   screens (`UITable`, `Alert`).
 - 17: without it, a visit that ends by swiping away (and only row 14 working) loses that visit's taps.
 - 16: nothing needed; or use Scriptable's `Speech.speak` through a second button.
+
+Not yet proven on her iPhone: the widget asks for the font `Futura-Bold` by name (`new Font(...)` in `src/widget.js`). If the word shows in a plain system font instead, the name was not accepted; the widget still works.

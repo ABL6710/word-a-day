@@ -48,14 +48,14 @@ test('T-20 the status line is amber before "got it" and green with the streak af
   const { widget, env } = setup();
   const before = widget.buildWidget(env, core.newProgress(), NOW, 'small');
   assert.equal(before.texts[0].text, "Today's word");
-  assert.equal(before.texts[0].textColor.light, '#9a5b00');
+  assert.equal(before.texts[0].textColor.light, '#a34416');
   const p = core.newProgress();
   core.markDone(p, core.addDays(DAY, -1));
   core.markDone(p, DAY);
   const after = widget.buildWidget(env, p, NOW, 'small');
   assert.equal(after.texts[0].text, 'Got it · 2 days');
-  assert.equal(after.texts[0].textColor.light, '#23643f');
-  assert.equal(after.texts[0].textColor.dark, '#6fc08f');
+  assert.equal(after.texts[0].textColor.light, '#1c625c');
+  assert.equal(after.texts[0].textColor.dark, '#6fc4b6');
 });
 
 test('T-21 lock screen widgets: standard background, streak in the circle, no custom colours', () => {
@@ -238,7 +238,7 @@ test('T-26c the page given to the phone is self-contained and safe to embed', ()
   assert.ok(!/<script[^>]+src=/.test(html), 'no script loaded from the network');
   assert.ok(!/<link[^>]+href=/.test(html), 'no stylesheet or manifest loaded from the network');
   assert.ok(html.includes('window.WordHost='));
-  assert.ok(html.includes('--paper: #faf8f3'));
+  assert.ok(html.includes('--paper: #f6eedd'));
   assert.ok(!html.includes('</script><script>alert(1)'));
   assert.equal(html.split('<script>').length - 1, 3);
   assert.equal(html.split('</script>').length - 1, 3);

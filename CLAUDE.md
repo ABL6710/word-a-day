@@ -27,7 +27,7 @@ Run both test commands before every commit. Never push without the owner's OK.
   scripts, no imports, no build step, no npm packages at run time.
 - A push to `main` is published by GitHub Actions only if the tests pass, and reaches her phone within
   6 hours (Pages source must stay "GitHub Actions", never "Deploy from a branch").
-- Add words before the list has been shown once in full (180 words, so about 2027-06-28); after the list
+- Add words before the list has been shown once in full (194 words, so about 2027-07-12); after the list
   wraps, adding words changes which word past days map to.
 - If `loader.js` on her phone has `PINS` set, any change to `src/core.js`, `src/widget.js`, `app.js`,
   `index.html` or `style.css` is refused by her phone until the loader is pasted again with new pins
